@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joveo Supply Gap Agent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #050a14; color: #e2e8f0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; min-height: 100vh; }
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap');
+
+  /* Layout */
+  #header { background: #0a1628; border-bottom: 1px solid #1e3a5f; padding: 12px 20px; display: flex; align-items: center; gap: 10px; }
+  #logo { font-size: 14px; font-weight: 700; color: #38bdf8; letter-spacing: .1em; }
+  .stat { background: #0f1f38; border: 1px solid #1e3a5f; border-radius: 6px; padding: 3px 10px; font-size: 10px; color: #94a3b8; }
+  #tabs { display: flex; gap: 2px; padding: 8px 20px; background: #080f1e; border-bottom: 1px solid #1e3a5f; }
+  .tab { padding: 6px 14px; border-radius: 4px; border: none; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 400; background: transparent; color: #64748b; }
+  .tab.active { font-weight: 700; background: #1e40af; color: #fff; }
+  #body { padding: 16px 20px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Cards & sections */
+  .section { background: #0a1628; border: 1px solid #1e3a5f; border-radius: 8px; padding: 14px; margin-bottom: 10px; }
+  .card { background: #0f1f38; border: 1px solid #1e3a5f; border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+
+  /* Buttons */
+  .btn { padding: 8px 14px; border-radius: 6px; border: 1px solid #38bdf844; background: #38bdf818; color: #38bdf8; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 700; }
+  .btn-sm { padding: 4px 10px; font-size: 10px; }
+  .btn-red { border-color: #ef444444; background: #ef444418; color: #ef4444; }
+  .btn-green { border-color: #22c55e44; background: #22c55e18; color: #22c55e; }
+  .btn-gray { border-color: #47556944; background: transparent; color: #475569; }
+  .btn-purple { border-color: #a78bfa44; background: #a78bfa18; color: #a78bfa; }
+  .btn-big { width: 100%; padding: 13px; font-size: 13px; border-radius: 8px; }
+
+  /* Form inputs */
+  input, select, textarea { background: #0f1f38; border: 1px solid #1e3a5f; border-radius: 6px; padding: 6px 10px; color: #e2e8f0; font-family: inherit; font-size: 11px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: #38bdf888; }
+  select option { background: #0a1628; }
+
+  /* Chips */
+  .chip { padding: 4px 9px; border-radius: 4px; border: 1px solid #1e3a5f; background: transparent; color: #475569; cursor: pointer; font-family: inherit; font-size: 10px; }
+  .chip.on-blue { border-color: #38bdf844; background: #38bdf818; color: #38bdf8; }
+  .chip.on-purple { border-color: #a78bfa44; background: #a78bfa18; color: #a78bfa; }
+
+  /* Grids */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+
+  /* Log */
+  #log-box { height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .log-line { font-size: 10px; padding: 3px 6px; border-radius: 3px; border-left: 2px solid #1e3a5f; color: #64748b; word-break: break-all; }
+  .log-line.success { color: #22c55e; border-color: #22c55e44; }
+  .log-line.error   { color: #ef4444; border-color: #ef444444; }
+  .log-line.complete{ color: #38bdf8; border-color: #38bdf844; }
+  .log-line.start   { color: #f59e0b; border-color: #f59e0b44; }
+  .log-line.scan    { color: #a78bfa; border-color: #a78bfa44; }
+
+  /* Tags */
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 10px; font-weight: 700; }
+
+  /* Toast */
+  #toast { display: none; position: fixed; top: 16px; right: 16px; background: #0f172a; border: 1px solid #22c55e44; border-radius: 8px; padding: 10px 16px; color: #22c55e; font-size: 12px; z-index: 999; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: #080f1e; }
+  ::-webkit-scrollbar-thumb { background: #1e3a5f; border-radius: 2px; }
+
+  /* Team member card */
+  .team-card { border: 1px solid #1e3a5f; border-radius: 8px; padding: 12px; margin-bottom: 8px; background: #0f1f38; }
+  .team-card input { width: 100%; margin-bottom: 6px; }
+
+  /* Gmail connect */
+  .gmail-card { border: 1px solid #1e3a5f; border-radius: 8px; padding: 12px; margin-bottom: 8px; background: #0f1f38; display:flex; align-items:center; gap:12px; }
+  .gmail-status { font-size:10px; padding:3px 8px; border-radius:10px; font-weight:700; }
+  .gmail-connected { background:#22c55e22; color:#22c55e; border:1px solid #22c55e44; }
+  .gmail-disconnected { background:#ef444422; color:#ef4444; border:1px solid #ef444444; }
+  /* Bulk send modal */
+  #modal-overlay { display:none; position:fixed; inset:0; background:#000a; z-index:100; align-items:center; justify-content:center; }
+  #modal-overlay.open { display:flex; }
+  #modal { background:#0a1628; border:1px solid #1e3a5f; border-radius:12px; padding:24px; width:600px; max-height:80vh; overflow-y:auto; }
+</style>
+<script src="/network.js"></script>
+</head>
+<body>
+
+<div id="header">
+  <div id="logo">JOVEO // SUPPLY GAP AGENT</div>
+  <div style="flex:1"></div>
+  <div class="stat" id="stat-gaps">🌐 0 gaps</div>
+  <div class="stat" id="stat-contacted">📧 0 contacted</div>
+</div>
+
+<div id="tabs">
+  <button class="tab active" onclick="showTab('scan')">🔍 Scanner</button>
+  <button class="tab" onclick="showTab('gaps')">📋 Gaps</button>
+  <button class="tab" onclick="showTab('outreach')">📧 Outreach</button>
+  <button class="tab" onclick="showTab('pipeline')">📊 Pipeline</button>
+  <button class="tab" onclick="showTab('settings')">⚙️ Team & Gmail</button>
+</div>
+
+<div id="body">
+<div id="toast"></div>
+
+<!-- ══ SCANNER ══ -->
+<div id="page-scan" class="page active">
+  <div class="grid2">
+    <div>
+      <div class="section">
+        <div class="label">Regions <span id="r-count">(0)</span></div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">
+          <button class="btn btn-sm" onclick="selAll('r')">All</button>
+          <button class="btn btn-sm btn-gray" onclick="selNone('r')">None</button>
+        </div>
+        <div id="region-chips" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+      </div>
+      <div class="section">
+        <div class="label">Verticals <span id="v-count">(0)</span></div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">
+          <button class="btn btn-sm btn-purple" onclick="selAll('v')">All</button>
+          <button class="btn btn-sm btn-gray" onclick="selNone('v')">None</button>
+        </div>
+        <div id="vertical-chips" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="scan-btn" class="btn btn-big" onclick="toggleScan()">🚀 START SCAN</button>
+        <button class="btn btn-big btn-gray" style="flex:0.4;font-size:11px" onclick="clearDB()">🗑 Clear</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="label">Live Log</div>
+      <div id="log-box"><div style="color:#1e3a5f;text-align:center;margin-top:60px">Select regions + verticals, then hit Start</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GAPS ══ -->
+<div id="page-gaps" class="page">
+  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+    <input id="gap-search" placeholder="Search..." style="width:150px" oninput="renderGaps()">
+    <select id="f-region" onchange="renderGaps()"><option value="">All Regions</option></select>
+    <select id="f-vertical" onchange="renderGaps()"><option value="">All Verticals</option></select>
+    <select id="f-stage" onchange="renderGaps()"><option value="">All Stages</option></select>
+    <span id="gap-count" style="color:#475569"></span>
+    <button class="btn btn-sm btn-green" onclick="openBulkSend()">📨 Bulk Send via Gmail</button>
+  </div>
+  <div id="gap-list"></div>
+</div>
+
+<!-- ══ OUTREACH ══ -->
+<div id="page-outreach" class="page">
+  <div style="display:grid;grid-template-columns:280px 1fr;gap:12px">
+    <div>
+      <div class="section" id="out-publisher">
+        <div class="label">Publisher</div>
+        <div style="color:#475569">Click "Draft Email" on any gap.</div>
+      </div>
+      <div class="label">Sender</div>
+      <div id="sender-list"></div>
+      <button class="btn" style="width:100%;padding:10px;margin-top:8px" onclick="reDraft()">✨ Re-draft</button>
+    </div>
+    <div class="section">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <div class="label">Email Draft</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-green" onclick="copyDraft()">📋 Copy</button>
+          <button class="btn btn-sm" onclick="openMail()">📤 Open in Mail</button>
+          <button class="btn btn-sm btn-green" onclick="sendCurrentEmail()">🚀 Send via Gmail</button>
+        </div>
+      </div>
+      <textarea id="email-draft" style="width:100%;height:500px;resize:vertical;line-height:1.7">Select a gap and click Draft Email to get started.</textarea>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PIPELINE ══ -->
+<div id="page-pipeline" class="page">
+  <div class="grid4" id="pipeline-stats" style="margin-bottom:16px"></div>
+  <div class="grid4" id="pipeline-board"></div>
+</div>
+
+<!-- ══ SETTINGS ══ -->
+<div id="page-settings" class="page">
+  <div style="max-width:600px">
+    <div class="section">
+      <div class="label" style="margin-bottom:12px">Team Members — edit names and emails used for outreach</div>
+      <div id="team-editor"></div>
+      <button class="btn btn-sm" onclick="addTeamMember()" style="margin-top:8px">+ Add Member</button>
+    </div>
+    
+    <div class="section" style="margin-top:16px">
+      <div class="label" style="margin-bottom:12px">Gmail Connections — each team member connects their own Gmail to send outreach</div>
+      <div style="background:#0f1f38;border:1px solid #f59e0b44;border-radius:8px;padding:12px;margin-bottom:14px;font-size:11px;color:#f59e0b;line-height:1.7">
+        ⚠️ <strong>One-time setup required:</strong><br>
+        1. Go to <a href="https://console.cloud.google.com" target="_blank" style="color:#38bdf8">console.cloud.google.com</a><br>
+        2. Create a project → Enable Gmail API → Create OAuth 2.0 credentials (Web application)<br>
+        3. Add <code style="background:#1e3a5f;padding:2px 6px;border-radius:3px">http://localhost</code> as an authorised redirect URI<br>
+        4. Paste your Client ID below, then each team member clicks Connect
+      </div>
+      <div style="margin-bottom:12px">
+        <div class="label">Google OAuth Client ID (shared for all)</div>
+        <input id="oauth-client-id" placeholder="xxxx.apps.googleusercontent.com" style="width:100%" oninput="saveClientId()">
+      </div>
+      <div id="gmail-connect-list"></div>
+    </div>
+
+    <button class="btn btn-green" style="padding:12px 24px" onclick="saveTeam()">💾 Save Team</button>
+  </div>
+</div>
+
+
+<!-- ══ BULK SEND MODAL ══ -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div style="font-weight:700;font-size:14px;color:#f8fafc">📨 Bulk Send Outreach Emails</div>
+      <button class="btn btn-sm btn-gray" onclick="closeModal()">✕ Close</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+</div><!-- /body -->
+
+<script>
+const YOUR_NETWORK = new Set((window.JOVEO_NETWORK || []).map(n => n.toLowerCase().trim()));
+
+// ══ FUZZY DEDUP — catches variants like "Nurse.com Career Centre" ══
+const NOISE_SUFFIXES = [
+  " career centre"," career center"," careers"," career",
+  " job board"," job boards"," jobs board"," jobs",
+  " network"," portal"," platform"," site"," website",
+  " inc"," inc."," llc"," ltd"," limited",
+  " professional network"," professionals",
+  " hiring"," recruitment"," recruiting",
+  " staffing"," community"," hub"," connect",
+  " online"," global"," international"," group",
+  " solutions"," services"," media"," digital",
+];
+
+function normalizeName(name) {
+  let n = name.toLowerCase().trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const suffix of NOISE_SUFFIXES) {
+      if (n.endsWith(suffix)) { n = n.slice(0, -suffix.length).trim(); changed = true; }
+    }
+  }
+  return n.replace(/[^a-z0-9]/g, '');
+}
+
+// Pre-build normalized network for fast lookup
+const NETWORK_NORMALIZED = new Set([...YOUR_NETWORK].map(n => normalizeName(n)));
+
+function isAlreadyInNetwork(suggestedName) {
+  // 1. Exact match
+  if (YOUR_NETWORK.has(suggestedName.toLowerCase().trim())) return true;
+  // 2. Fuzzy: strip noise words then compare
+  const norm = normalizeName(suggestedName);
+  if (NETWORK_NORMALIZED.has(norm)) return true;
+  return false;
+}
+
+
+// ══ CONSTANTS ══
+const REGIONS = ["USA","UK & Ireland","DACH","France & Benelux","Nordics","CEE & Eastern EU","Southern Europe","India","Southeast Asia","Japan & Korea","Australia & NZ","Middle East","Africa","Latin America","China","Global / Remote"];
+const VERTICALS = ["Healthcare & Nursing","Drivers & Logistics","Warehouse & Supply Chain","Tech & Engineering","Finance & Insurance","Hospitality & F&B","Construction & Trades","Retail & Hourly","Diversity & Inclusion","Executive & Senior","Education & Academic","Legal & Compliance","Life Sciences & Pharma","Oil, Gas & Energy","Government & Public Sector","Manufacturing & Industrial","Sales & Marketing","Creative & Media","Nonprofit & NGO","Remote & Flex Work"];
+const STAGES = ["Not Contacted","Email Sent","Response Received","Call Scheduled","In Negotiation","Contract Sent","Live","Paused"];
+const PC = {HIGH:"#ef4444",MEDIUM:"#f59e0b",LOW:"#22c55e"};
+const SC = {"Not Contacted":"#64748b","Email Sent":"#3b82f6","Response Received":"#8b5cf6","Call Scheduled":"#f59e0b","In Negotiation":"#f97316","Contract Sent":"#06b6d4","Live":"#22c55e","Paused":"#94a3b8"};
+const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+
+// ══ STATE ══
+let gaps = [];
+let team = [
+  { id:"anaghna",   name:"Anaghna Pruthvi",     title:"Associate - Global Partnerships", email:"anaghna.pruthvi@joveo.com",    color:"#34d399" },
+  { id:"shubhankar",name:"Shubhankar Sahay",     title:"Senior Associate - Global Partnerships", email:"shubhankar.Sahay@joveo.com", color:"#60a5fa" },
+  { id:"suraj",     name:"Suraj Singh Pundir",   title:"Associate - Global Partnerships", email:"suraj.pundir@joveo.com",       color:"#f472b6" },
+];
+let selRegions = [];
+let selVerticals = [];
+let scanning = false;
+let stopFlag = false;
+let currentGap = null;
+let currentSender = null;
+let gmailTokens = {}; // { teamMemberId: accessToken }
+let oauthClientId = "";
+
+// ══ STORAGE — server-synced (team+gaps shared), localStorage for gmail tokens only ══
+async function save() {
+  // Gmail tokens stay local (per-person)
+  try { localStorage.setItem("joveo_gmail_tokens", JSON.stringify(gmailTokens)); } catch {}
+  try { localStorage.setItem("joveo_oauth_client_id", oauthClientId); } catch {}
+  // Team + gaps saved to server (shared across all users)
+  try {
+    await fetch('/api/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team, gaps })
+    });
+  } catch(e) { console.error('Save failed:', e); }
+}
+
+async function load() {
+  // Gmail tokens are local only
+  try { const tk = localStorage.getItem("joveo_gmail_tokens"); if (tk) gmailTokens = JSON.parse(tk); } catch {}
+  try { const cid = localStorage.getItem("joveo_oauth_client_id"); if (cid) oauthClientId = cid; } catch {}
+  // Load shared team + gaps from server
+  try {
+    const res = await fetch('/api/data');
+    const data = await res.json();
+    if (data.team && Array.isArray(data.team) && data.team.length > 0) team = data.team;
+    if (data.gaps && Array.isArray(data.gaps)) gaps = data.gaps;
+  } catch(e) { console.error('Load failed:', e); }
+}
+
+// ══ TABS ══
+function showTab(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("page-" + id).classList.add("active");
+  event.target.classList.add("active");
+  if (id === "gaps") { populateFilters(); renderGaps(); }
+  if (id === "pipeline") renderPipeline();
+  if (id === "outreach") renderSenders();
+  if (id === "settings") { renderTeamEditor(); renderGmailConnections(); }
+}
+
+// ══ CHIPS ══
+function buildChips() {
+  const rc = document.getElementById("region-chips");
+  rc.innerHTML = REGIONS.map(r =>
+    `<button class="chip ${selRegions.includes(r) ? "on-blue" : ""}" onclick="toggleR(this,'${r.replace(/'/g, "\'")}')">${r}</button>`
+  ).join("");
+  const vc = document.getElementById("vertical-chips");
+  vc.innerHTML = VERTICALS.map(v =>
+    `<button class="chip ${selVerticals.includes(v) ? "on-purple" : ""}" onclick="toggleV(this,'${v.replace(/'/g, "\'")}')">${v}</button>`
+  ).join("");
+  document.getElementById("r-count").textContent = "(" + selRegions.length + ")";
+  document.getElementById("v-count").textContent = "(" + selVerticals.length + ")";
+  const btn = document.getElementById("scan-btn");
+  btn.textContent = scanning ? "⏹ STOP SCAN" : "🚀 START SCAN (" + selRegions.length + "×" + selVerticals.length + ")";
+}
+function toggleR(el, r) {
+  selRegions = selRegions.includes(r) ? selRegions.filter(x => x !== r) : [...selRegions, r];
+  el.classList.toggle("on-blue");
+  document.getElementById("r-count").textContent = "(" + selRegions.length + ")";
+  document.getElementById("scan-btn").textContent = "🚀 START SCAN (" + selRegions.length + "×" + selVerticals.length + ")";
+}
+function toggleV(el, v) {
+  selVerticals = selVerticals.includes(v) ? selVerticals.filter(x => x !== v) : [...selVerticals, v];
+  el.classList.toggle("on-purple");
+  document.getElementById("v-count").textContent = "(" + selVerticals.length + ")";
+  document.getElementById("scan-btn").textContent = "🚀 START SCAN (" + selRegions.length + "×" + selVerticals.length + ")";
+}
+function selAll(t) {
+  if (t === "r") { selRegions = [...REGIONS]; } else { selVerticals = [...VERTICALS]; }
+  buildChips();
+}
+function selNone(t) {
+  if (t === "r") { selRegions = []; } else { selVerticals = []; }
+  buildChips();
+}
+
+// ══ LOG ══
+function log(msg, type = "info") {
+  const box = document.getElementById("log-box");
+  const d = document.createElement("div");
+  d.className = "log-line " + type;
+  d.textContent = msg;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function clearLog() { document.getElementById("log-box").innerHTML = ""; }
+
+// ══ TOAST ══
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 3500);
+}
+
+// ══ STATS ══
+function updateStats() {
+  document.getElementById("stat-gaps").textContent = "🌐 " + gaps.length + " gaps";
+  document.getElementById("stat-contacted").textContent = "📧 " + gaps.filter(g => g.stage !== "Not Contacted").length + " contacted";
+  const t2 = document.querySelectorAll(".tab")[1];
+  if (t2) t2.textContent = "📋 Gaps (" + gaps.length + ")";
+}
+
+// ══ SCAN ══
+function toggleScan() {
+  if (scanning) { stopFlag = true; scanning = false; document.getElementById("scan-btn").textContent = "🚀 START SCAN"; }
+  else startScan();
+}
+
+async function startScan() {
+  if (!selRegions.length || !selVerticals.length) { log("⚠ Select at least one region and one vertical.", "error"); return; }
+  stopFlag = false; scanning = true;
+  clearLog();
+  const btn = document.getElementById("scan-btn");
+  btn.className = "btn btn-big btn-red";
+  btn.textContent = "⏹ STOP SCAN";
+  log("🚀 Scanning " + selRegions.length + " region(s) × " + selVerticals.length + " vertical(s)", "start");
+
+  let totalNew = 0;
+
+  for (const region of selRegions) {
+    if (stopFlag) break;
+    for (const vertical of selVerticals) {
+      if (stopFlag) break;
+      log("🔍 " + region + " × " + vertical, "scan");
+
+      const prompt = 'List 15 job boards, resume databases, classified ad sites, posting slot networks, staffing boards, and publisher platforms for "' + vertical + '" jobs in "' + region + '". Include: association/trade boards, industry publication job sections, local classified sites, aggregators, newer platforms (2018+), community boards. Exclude only: Indeed, LinkedIn, ZipRecruiter, Monster, CareerBuilder, Glassdoor, StepStone, Reed, Totaljobs, SEEK, Naukri, JobStreet. Return ONLY a JSON array, no other text: [{"name":"Publisher Name","url":"https://example.com","why":"one sentence why useful","model":"CPC or Posting or Subscription or Free","priority":"HIGH or MEDIUM or LOW"}]';
+
+      try {
+        const res = await fetch("/api/claude", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 2000,
+            messages: [{ role: "user", content: prompt }] })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const raw = (data.content || []).map(c => c.text || "").join("").trim();
+
+        let parsed = [];
+        try { parsed = JSON.parse(raw.replace(/^```json\s*/, "").replace(/\s*```$/, "").trim()); }
+        catch { const m = raw.match(/\[[\s\S]+\]/); if (m) { try { parsed = JSON.parse(m[0]); } catch {} } }
+
+        log("📥 Got " + parsed.length + " suggestions", "info");
+
+        const newOnes = parsed
+          .filter(p => p && p.name && p.name.trim().length > 1)
+          .filter(p => !isAlreadyInNetwork(p.name))
+          .filter(p => !gaps.some(g => g.name.toLowerCase().trim() === p.name.toLowerCase().trim()))
+          .map((p, i) => ({
+            id: Date.now() + "_" + i + "_" + Math.random(),
+            name: p.name.trim(), url: p.url || "", why: p.why || "",
+            model: p.model || "Unknown", priority: p.priority || "MEDIUM",
+            region, vertical, stage: "Not Contacted",
+            assignedTo: "", notes: "",
+            discoveredAt: new Date().toISOString()
+          }));
+
+        gaps = [...gaps, ...newOnes];
+        totalNew += newOnes.length;
+        save(); updateStats();
+
+        log("✅ +" + newOnes.length + " new" + (newOnes.length ? " → " + newOnes.slice(0, 3).map(g => g.name).join(", ") + (newOnes.length > 3 ? "..." : "") : " (all already in your network)"),
+          newOnes.length ? "success" : "info");
+      } catch (e) {
+        log("❌ " + region + " × " + vertical + ": " + e.message, "error");
+      }
+      await new Promise(r => setTimeout(r, 700));
+    }
+  }
+
+  scanning = false; stopFlag = false;
+  btn.className = "btn btn-big";
+  btn.textContent = "🚀 START SCAN (" + selRegions.length + "×" + selVerticals.length + ")";
+  log("🎯 DONE — " + totalNew + " new gap publishers found.", "complete");
+  toast("Done! " + totalNew + " new gaps found.");
+}
+
+function clearDB() {
+  if (!confirm("Clear all discovered gaps?")) return;
+  gaps = []; save(); updateStats();
+  document.getElementById("log-box").innerHTML = "<div style='color:#1e3a5f;text-align:center;margin-top:60px'>Cleared.</div>";
+  toast("Database cleared.");
+}
+
+// ══ GAPS TAB ══
+function renderGaps() {
+  const search = document.getElementById("gap-search").value.toLowerCase();
+  const fR = document.getElementById("f-region").value;
+  const fV = document.getElementById("f-vertical").value;
+  const fS = document.getElementById("f-stage").value;
+
+  const filtered = gaps.filter(g =>
+    (!fR || g.region === fR) && (!fV || g.vertical === fV) &&
+    (!fS || g.stage === fS) && (!search || g.name.toLowerCase().includes(search))
+  );
+
+  document.getElementById("gap-count").textContent = filtered.length + " results";
+  const list = document.getElementById("gap-list");
+
+  if (!filtered.length) {
+    list.innerHTML = '<div style="text-align:center;color:#1e3a5f;padding:60px">' + (gaps.length === 0 ? "No gaps yet — run the scanner." : "No matches.") + "</div>";
+    return;
+  }
+
+  list.innerHTML = filtered.map(g => {
+    const pc = PC[g.priority] || "#475569";
+    const sc = SC[g.stage] || "#475569";
+    return `
+    <div class="card" style="border-left:3px solid ${pc}">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div style="flex:1">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+            <span style="font-weight:700;color:#f8fafc;font-size:13px">${g.name}</span>
+            <span class="tag" style="background:${pc}22;color:${pc}">${g.priority}</span>
+            <span class="tag" style="background:${sc}22;color:${sc}">${g.stage}</span>
+          </div>
+          <div style="color:#64748b;font-size:10px;margin-bottom:4px">🌍 ${g.region} &nbsp;·&nbsp; 🎯 ${g.vertical} &nbsp;·&nbsp; 💡 ${g.model}</div>
+          ${g.url ? `<a href="${g.url}" target="_blank" style="color:#38bdf8;font-size:10px;display:block;margin-bottom:4px">${g.url}</a>` : ""}
+          ${g.why ? `<div style="color:#94a3b8;font-size:11px;font-style:italic">${g.why}</div>` : ""}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:140px">
+          <select style="font-size:10px" onchange="updateGap('${g.id}','stage',this.value)">
+            ${STAGES.map(s => `<option ${g.stage === s ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+          <select style="font-size:10px" onchange="updateGap('${g.id}','assignedTo',this.value)">
+            <option value="" ${!g.assignedTo ? "selected" : ""}>Unassigned</option>
+            ${team.map(t => `<option value="${t.id}" ${g.assignedTo === t.id ? "selected" : ""}>${t.name}</option>`).join("")}
+          </select>
+          <button class="btn btn-sm" onclick="openDraft('${g.id}')">📧 Draft & Send</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function updateGap(id, field, value) {
+  const g = gaps.find(g => g.id === id);
+  if (g) { g[field] = value; save(); updateStats(); }
+}
+
+function populateFilters() {
+  const regions = [...new Set(gaps.map(g => g.region))].sort();
+  const verticals = [...new Set(gaps.map(g => g.vertical))].sort();
+  document.getElementById("f-region").innerHTML = '<option value="">All Regions</option>' + regions.map(r => `<option>${r}</option>`).join("");
+  document.getElementById("f-vertical").innerHTML = '<option value="">All Verticals</option>' + verticals.map(v => `<option>${v}</option>`).join("");
+  document.getElementById("f-stage").innerHTML = '<option value="">All Stages</option>' + STAGES.map(s => `<option>${s}</option>`).join("");
+}
+
+// ══ GMAIL OAUTH ══
+function saveClientId() {
+  oauthClientId = document.getElementById("oauth-client-id").value.trim();
+  localStorage.setItem("joveo_oauth_client_id", oauthClientId);
+}
+
+function connectGmail(memberId) {
+  if (!oauthClientId) { toast("⚠ Enter your OAuth Client ID first."); return; }
+  const member = team.find(t => t.id === memberId);
+  if (!member) return;
+
+  // Open Google OAuth popup
+  const redirectUri = window.location.href.split("?")[0];
+  const authUrl = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    client_id: oauthClientId,
+    redirect_uri: redirectUri,
+    response_type: "token",
+    scope: GMAIL_SCOPE,
+    login_hint: member.email,
+    prompt: "consent"
+  });
+
+  const popup = window.open(authUrl, "gmailAuth", "width=500,height=600");
+
+  // Poll for redirect with token
+  const poll = setInterval(() => {
+    try {
+      const url = popup.location.href;
+      if (url.includes("access_token=")) {
+        clearInterval(poll);
+        popup.close();
+        const params = new URLSearchParams(url.split("#")[1]);
+        const token = params.get("access_token");
+        if (token) {
+          gmailTokens[memberId] = token;
+          save();
+          toast("✅ " + member.name + " connected to Gmail!");
+          renderGmailConnections();
+        }
+      }
+    } catch (e) { /* cross-origin, keep polling */ }
+  }, 500);
+}
+
+function disconnectGmail(memberId) {
+  delete gmailTokens[memberId];
+  save();
+  renderGmailConnections();
+  toast("Disconnected.");
+}
+
+function renderGmailConnections() {
+  const cidEl = document.getElementById("oauth-client-id");
+  if (cidEl) cidEl.value = oauthClientId;
+
+  const list = document.getElementById("gmail-connect-list");
+  if (!list) return;
+  list.innerHTML = team.map(t => {
+    const connected = !!gmailTokens[t.id];
+    return `
+    <div class="gmail-card">
+      <div style="width:10px;height:10px;border-radius:50%;background:${t.color};flex-shrink:0"></div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:11px;color:#f8fafc">${t.name}</div>
+        <div style="font-size:10px;color:#64748b">${t.email}</div>
+      </div>
+      <span class="gmail-status ${connected ? "gmail-connected" : "gmail-disconnected"}">${connected ? "✓ Connected" : "Not connected"}</span>
+      ${connected
+        ? `<button class="btn btn-sm btn-gray" onclick="disconnectGmail('${t.id}')">Disconnect</button>`
+        : `<button class="btn btn-sm" onclick="connectGmail('${t.id}')">Connect Gmail</button>`
+      }
+    </div>`;
+  }).join("");
+}
+
+// ══ SEND EMAIL VIA GMAIL API ══
+async function sendViaGmail(token, fromEmail, toEmail, subject, body) {
+  const email = [
+    "From: " + fromEmail,
+    "To: " + toEmail,
+    "Subject: " + subject,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    body
+  ].join("\r\n");
+
+  const encoded = btoa(unescape(encodeURIComponent(email)))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw: encoded })
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error?.message || "Gmail API error " + res.status);
+  }
+  return await res.json();
+}
+
+// ══ DRAFT EMAIL (AI) ══
+async function aiDraftEmail(gap, sender) {
+  const prompt = "Write a short cold outreach email from " + sender.name + " (" + sender.title + " at Joveo) to the partnerships team at " + gap.name + " (" + gap.url + "). Joveo is a programmatic job advertising platform with 1,600+ publisher integrations globally. We want to add " + gap.name + " to our network for " + gap.vertical + " jobs in " + gap.region + ". Reason: " + gap.why + ". 3 short paragraphs. Value prop: incremental programmatic demand, easy XML/API integration, fill rate uplift, no exclusivity. CTA: 30-min call this week. Sign off: " + sender.name + " | " + sender.title + " | Joveo | " + sender.email + ". Return only the email body text, no subject line, no JSON.";
+
+  const res = await fetch("/api/claude", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 600,
+      messages: [{ role: "user", content: prompt }] })
+  });
+  const d = await res.json();
+  return (d.content || []).map(c => c.text || "").join("");
+}
+
+// ══ OUTREACH TAB (single) ══
+function renderSenders() {
+  if (!currentSender) currentSender = team[0];
+  document.getElementById("sender-list").innerHTML = team.map(t => {
+    const connected = !!gmailTokens[t.id];
+    return `
+    <div class="team-card" style="border-left:3px solid ${t.color};cursor:pointer;${currentSender && currentSender.id === t.id ? "background:#0a1628;" : ""}" onclick="setSender('${t.id}')">
+      <div style="font-weight:700;color:${t.color};font-size:11px">${t.name}</div>
+      <div style="font-size:10px;color:#64748b">${t.title} · ${t.email}</div>
+      <div style="margin-top:4px"><span class="gmail-status ${connected ? "gmail-connected" : "gmail-disconnected"}">${connected ? "✓ Gmail ready" : "Gmail not connected"}</span></div>
+    </div>`;
+  }).join("");
+}
+
+function setSender(id) {
+  currentSender = team.find(t => t.id === id);
+  renderSenders();
+}
+
+function openDraft(gapId) {
+  currentGap = gaps.find(g => g.id === gapId);
+  if (!currentSender) currentSender = team[0];
+  // Switch to outreach tab
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("page-outreach").classList.add("active");
+  document.querySelectorAll(".tab")[2].classList.add("active");
+  renderSenders();
+  document.getElementById("out-publisher").innerHTML = `
+    <div class="label">Publisher</div>
+    <div style="font-weight:700;font-size:13px;color:#f8fafc;margin-bottom:4px">${currentGap.name}</div>
+    <div style="color:#64748b;font-size:10px;margin-bottom:4px">${currentGap.region} · ${currentGap.vertical}</div>
+    ${currentGap.url ? `<a href="${currentGap.url}" target="_blank" style="color:#38bdf8;font-size:10px">${currentGap.url}</a>` : ""}
+    ${currentGap.why ? `<div style="color:#94a3b8;font-size:11px;margin-top:8px;font-style:italic">"${currentGap.why}"</div>` : ""}`;
+  draftAndShow();
+}
+
+async function draftAndShow() {
+  if (!currentGap || !currentSender) return;
+  document.getElementById("email-draft").value = "Drafting...";
+  try {
+    const text = await aiDraftEmail(currentGap, currentSender);
+    document.getElementById("email-draft").value = text;
+  } catch (e) {
+    document.getElementById("email-draft").value = "Error: " + e.message;
+  }
+}
+
+function reDraft() { draftAndShow(); }
+
+function copyDraft() {
+  navigator.clipboard.writeText(document.getElementById("email-draft").value);
+  toast("Copied to clipboard!");
+}
+
+function openMail() {
+  const body = document.getElementById("email-draft").value;
+  const subject = currentGap ? "Partnership Opportunity — Joveo × " + currentGap.name : "Partnership Opportunity — Joveo";
+  window.location.href = "mailto:?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+}
+
+async function sendCurrentEmail() {
+  if (!currentGap || !currentSender) return;
+  const token = gmailTokens[currentSender.id];
+  if (!token) { toast("⚠ " + currentSender.name + " has not connected Gmail. Go to Team & Gmail settings."); return; }
+  const body = document.getElementById("email-draft").value;
+  const subject = "Partnership Opportunity — Joveo × " + currentGap.name;
+  // Get TO email from publisher URL domain or blank
+  const toEmail = prompt("Send to (publisher email):", "partnerships@" + (currentGap.url || "").replace(/https?:\/\//, "").split("/")[0]);
+  if (!toEmail) return;
+  try {
+    toast("Sending...");
+    await sendViaGmail(token, currentSender.email, toEmail, subject, body);
+    updateGap(currentGap.id, "stage", "Email Sent");
+    toast("✅ Email sent from " + currentSender.name + "!");
+  } catch (e) {
+    if (e.message.includes("401") || e.message.includes("invalid_token")) {
+      delete gmailTokens[currentSender.id]; save();
+      toast("⚠ Gmail token expired. Please reconnect in Team & Gmail settings.");
+    } else {
+      toast("❌ Send failed: " + e.message);
+    }
+  }
+}
+
+// ══ BULK SEND ══
+function openBulkSend() {
+  const notContacted = gaps.filter(g => g.stage === "Not Contacted");
+  if (!notContacted.length) { toast("No gaps with 'Not Contacted' status."); return; }
+
+  document.getElementById("modal-body").innerHTML = `
+    <div style="margin-bottom:16px;color:#94a3b8;font-size:11px">
+      Found <strong style="color:#f8fafc">${notContacted.length}</strong> uncontacted publishers.
+      AI will draft a personalised email for each, then send via each assigned team member's Gmail.
+      Unassigned gaps will use the default sender you select below.
+    </div>
+    <div style="margin-bottom:12px">
+      <div class="label">Default sender (for unassigned gaps)</div>
+      <select id="bulk-default-sender" style="width:100%">
+        ${team.map(t => `<option value="${t.id}">${t.name} — ${t.email} ${gmailTokens[t.id] ? "✓" : "(not connected)"}</option>`).join("")}
+      </select>
+    </div>
+    <div style="margin-bottom:12px">
+      <div class="label">Gmail connection status</div>
+      ${team.map(t => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #1e3a5f">
+          <span style="color:#f8fafc;font-size:11px">${t.name}</span>
+          <span class="gmail-status ${gmailTokens[t.id] ? "gmail-connected" : "gmail-disconnected"}">${gmailTokens[t.id] ? "✓ Ready" : "Not connected — go to Team & Gmail tab"}</span>
+        </div>`).join("")}
+    </div>
+    <div style="background:#0f1f38;border:1px solid #1e3a5f;border-radius:6px;padding:10px;margin-bottom:16px;font-size:10px;color:#64748b;line-height:1.7">
+      ⚠️ This will send <strong style="color:#f59e0b">${notContacted.length} emails</strong>. Each email is AI-drafted individually.
+      You'll be asked for each publisher's email address as we go, or you can pre-fill a generic address (e.g. partnerships@publishersite.com).
+      <br><br>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="bulk-generic" style="width:auto">
+        <span>Use generic "partnerships@[domain]" where no email is known</span>
+      </label>
+    </div>
+    <div id="bulk-log" style="max-height:200px;overflow-y:auto;margin-bottom:16px;display:none"></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-green" style="flex:1;padding:12px" onclick="runBulkSend()">📨 Send All ${notContacted.length} Emails</button>
+      <button class="btn btn-gray" style="padding:12px" onclick="closeModal()">Cancel</button>
+    </div>`;
+
+  document.getElementById("modal-overlay").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.remove("open");
+}
+
+async function runBulkSend() {
+  const defaultSenderId = document.getElementById("bulk-default-sender").value;
+  const useGeneric = document.getElementById("bulk-generic").checked;
+  const notContacted = gaps.filter(g => g.stage === "Not Contacted");
+  const bulkLog = document.getElementById("bulk-log");
+  bulkLog.style.display = "block";
+  bulkLog.innerHTML = "";
+
+  function blogLine(msg, color) {
+    const d = document.createElement("div");
+    d.style.cssText = "font-size:10px;padding:3px 6px;color:" + color + ";border-left:2px solid " + color + "44;margin-bottom:2px";
+    d.textContent = msg;
+    bulkLog.appendChild(d);
+    bulkLog.scrollTop = bulkLog.scrollHeight;
+  }
+
+  let sent = 0, failed = 0, skipped = 0;
+
+  // Disable button while running
+  document.querySelector("#modal .btn-green").disabled = true;
+  document.querySelector("#modal .btn-green").textContent = "Sending...";
+
+  for (const gap of notContacted) {
+    const sender = team.find(t => t.id === gap.assignedTo) || team.find(t => t.id === defaultSenderId) || team[0];
+    const token = gmailTokens[sender.id];
+
+    if (!token) {
+      blogLine("⏭ Skipped " + gap.name + " — " + sender.name + " not connected to Gmail", "#f59e0b");
+      skipped++;
+      continue;
+    }
+
+    // Determine TO address
+    let toEmail = "";
+    if (useGeneric && gap.url) {
+      try { toEmail = "partnerships@" + new URL(gap.url).hostname.replace("www.", ""); } catch {}
+    }
+    if (!toEmail) {
+      toEmail = prompt("Email for " + gap.name + " (" + gap.region + " · " + gap.vertical + "):", "partnerships@" + (gap.url || "").replace(/https?:\/\//, "").split("/")[0]);
+      if (!toEmail) { blogLine("⏭ Skipped " + gap.name + " — no email provided", "#64748b"); skipped++; continue; }
+    }
+
+    blogLine("✍ Drafting email for " + gap.name + "...", "#a78bfa");
+
+    try {
+      const body = await aiDraftEmail(gap, sender);
+      const subject = "Partnership Opportunity — Joveo × " + gap.name;
+      await sendViaGmail(token, sender.email, toEmail, subject, body);
+      updateGap(gap.id, "stage", "Email Sent");
+      blogLine("✅ Sent to " + gap.name + " (" + toEmail + ") via " + sender.name, "#22c55e");
+      sent++;
+    } catch (e) {
+      blogLine("❌ Failed: " + gap.name + " — " + e.message, "#ef4444");
+      failed++;
+      if (e.message.includes("401") || e.message.includes("invalid_token")) {
+        delete gmailTokens[sender.id]; save();
+        blogLine("⚠ " + sender.name + "'s Gmail token expired — reconnect in settings", "#f59e0b");
+      }
+    }
+
+    await new Promise(r => setTimeout(r, 1200)); // be kind to Gmail rate limits
+  }
+
+  document.querySelector("#modal .btn-green").textContent = "Done!";
+  blogLine("─────────────────────────────────", "#1e3a5f");
+  blogLine("✅ Sent: " + sent + "   ❌ Failed: " + failed + "   ⏭ Skipped: " + skipped, "#38bdf8");
+  toast("Bulk send complete — " + sent + " emails sent!");
+  updateStats();
+  populateFilters();
+}
+
+// ══ PIPELINE ══
+function renderPipeline() {
+  const teamWithAll = [...team, { id: "__all__", name: "Total", title: "All gaps", color: "#38bdf8" }];
+  document.getElementById("pipeline-stats").innerHTML = teamWithAll.map(t => {
+    const mine = t.id === "__all__" ? gaps : gaps.filter(g => g.assignedTo === t.id);
+    return `<div class="section" style="border-top:3px solid ${t.color};margin-bottom:0">
+      <div style="font-weight:700;color:${t.color};font-size:11px">${t.name}</div>
+      <div style="font-size:10px;color:#64748b;margin-bottom:6px">${t.title}</div>
+      <div style="font-size:24px;font-weight:800;color:#f8fafc">${mine.length}</div>
+      <div style="font-size:10px;color:#64748b">${mine.filter(g => g.stage === "Live").length} live</div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("pipeline-board").innerHTML = STAGES.map(stage => {
+    const items = gaps.filter(g => g.stage === stage);
+    const sc = SC[stage] || "#475569";
+    return `<div class="section" style="margin-bottom:0">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:10px;color:#64748b;text-transform:uppercase">${stage}</span>
+        <span class="tag" style="background:${sc}22;color:${sc}">${items.length}</span>
+      </div>
+      ${items.slice(0, 5).map(g => `
+        <div style="background:#080f1e;border-radius:4px;padding:5px 8px;margin-bottom:4px;border-left:2px solid ${PC[g.priority] || "#475569"}">
+          <div style="font-size:10px;font-weight:700;color:#e2e8f0">${g.name}</div>
+          <div style="font-size:9px;color:#475569">${g.region}</div>
+        </div>`).join("")}
+      ${items.length > 5 ? `<div style="font-size:9px;color:#475569;text-align:center">+${items.length - 5} more</div>` : ""}
+    </div>`;
+  }).join("");
+}
+
+// ══ TEAM SETTINGS ══
+function renderTeamEditor() {
+  document.getElementById("team-editor").innerHTML = team.map((t, i) => `
+    <div class="team-card" style="border-left:3px solid ${t.color}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div>
+          <div style="font-size:10px;color:#64748b;margin-bottom:3px">Name</div>
+          <input id="t-name-${i}" value="${t.name}" placeholder="Full Name">
+        </div>
+        <div>
+          <div style="font-size:10px;color:#64748b;margin-bottom:3px">Title</div>
+          <input id="t-title-${i}" value="${t.title}" placeholder="Job Title">
+        </div>
+        <div>
+          <div style="font-size:10px;color:#64748b;margin-bottom:3px">Email</div>
+          <input id="t-email-${i}" value="${t.email}" placeholder="email@joveo.com">
+        </div>
+        <div>
+          <div style="font-size:10px;color:#64748b;margin-bottom:3px">Colour</div>
+          <input type="color" id="t-color-${i}" value="${t.color}" style="width:100%;height:32px;padding:2px">
+        </div>
+      </div>
+      <button class="btn btn-sm btn-red" style="margin-top:8px" onclick="removeTeamMember(${i})">✕ Remove</button>
+    </div>`).join("");
+}
+
+function saveTeam() {
+  const updated = [];
+  team.forEach((t, i) => {
+    updated.push({
+      ...t,
+      name:  document.getElementById("t-name-" + i)?.value  || t.name,
+      title: document.getElementById("t-title-" + i)?.value || t.title,
+      email: document.getElementById("t-email-" + i)?.value || t.email,
+      color: document.getElementById("t-color-" + i)?.value || t.color,
+    });
+  });
+  team = updated;
+  save();
+  toast("✅ Team saved!");
+  renderTeamEditor();
+  renderGmailConnections();
+}
+
+function addTeamMember() {
+  team.push({ id: "m_" + Date.now(), name: "New Member", title: "Supply Partner", email: "email@joveo.com", color: "#38bdf8" });
+  renderTeamEditor();
+}
+
+function removeTeamMember(i) {
+  team.splice(i, 1);
+  renderTeamEditor();
+}
+
+// ══ INIT ══
+(async () => {
+  await load();
+  buildChips();
+  updateStats();
+  populateFilters();
+})();
+
+</script>
+</body>
+</html>
